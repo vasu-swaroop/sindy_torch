@@ -34,19 +34,9 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Then run any training script, e.g.:
+Currently SINDy AE approaches suffer from hyperpaprams sensitivity. The goal of this repo is to build a framework for using Autoencoder Variants and SINDy to discover governing equations from raw trajectories which are less prone to hyperparameter sensitivity. To do this I want to explore this from the ground up using different backbones, quantizers, datasets, SINDy variants, and more. The plans is:-
 
-```bash
-python -m train.ae
-python -m train.sindyae
-python -m train.sindyfsq
-python -m train.sindypinn
-```
-
-Each script logs losses every few epochs and automatically leverages GPU when available.
-
-## Extending
-
-- Adjust `InputParams`, `SINDyParams`, `FSQParams`, or `TrainingParams` to explore new architectures.
-- Swap in different datasets by matching the dictionary format returned by `PendulumDataset`.
-- Use `models.sindy.SINDyHead.sparsify()` after training to prune tiny coefficients before exporting symbolic equations.
+1. Start with simple ODE's and build better hyperparams exploration schemes
+2. Ablate over newer architectures like FSQ and compare with traditional autoencoder
+3. Explore the limitations of different datatset types and how they relate to different backbones
+4. Use real world biology, financial, and video datasets to validate the framework. Enhance and corroborate the paper:- https://www.biorxiv.org/content/10.1101/2024.09.19.613953v1 with the 

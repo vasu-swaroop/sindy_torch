@@ -5,7 +5,9 @@ from dataclasses import dataclass
 import torch
 from torch.utils.data import DataLoader
 
-from data.load_data import PendulumDataset
+from data.load_data import build_dataset
+from data.data_utils import make_train_val_loaders
+from train.train_utils import generic_train_epoch
 from losses.recon_losses import commitment_loss, reconstruction_loss
 from models.autoencoders import FSQAutoEncoder
 from models.schemas import FSQParams, InputParams, TrainingParams, LayerType
@@ -22,26 +24,22 @@ class FSQConfig:
 
 def train_fsq_autoencoder(config: FSQConfig) -> FSQAutoEncoder:
 	device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-	dataset = PendulumDataset(**config.data)
-	loader = DataLoader(dataset, batch_size=config.training.batch_size, shuffle=True)
+	dataset = build_dataset(config.data)
+	train_loader, _ = make_train_val_loaders(dataset, config.training)
 
 	model = FSQAutoEncoder(config.model, config.fsq).to(device)
 	optimizer = torch.optim.Adam(model.parameters(), lr=config.training.learning_rate)
 
-	for epoch in range(config.training.epochs):
-		running_loss = 0.0
-		for batch in loader:
-			states = batch['state'].to(device)
-			optimizer.zero_grad(set_to_none=True)
-			outputs = model(states)
-			recon = reconstruction_loss(outputs['reconstruction'], states)
-			commit = commitment_loss(outputs['commitment_loss'], config.commitment_weight)
-			loss = recon + commit
-			loss.backward()
-			optimizer.step()
-			running_loss += loss.item() * states.size(0)
+	def fsq_loss_fn(model, batch, device):
+		states = batch['state'].to(device)
+		outputs = model(states)
+		recon = reconstruction_loss(outputs['reconstruction'], states)
+		commit = commitment_loss(outputs['commitment_loss'], config.commitment_weight)
+		loss = recon + commit
+		return loss, {'recon': recon.item(), 'commit': commit.item()}
 
-		running_loss /= len(dataset)
+	for epoch in range(config.training.epochs):
+		running_loss, metrics = generic_train_epoch(model, train_loader, optimizer, device, fsq_loss_fn)
 		if (epoch + 1) % config.training.log_every == 0:
 			print(f"Epoch {epoch+1}: total_loss={running_loss:.6f}")
 

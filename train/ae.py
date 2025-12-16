@@ -3,7 +3,9 @@ from dataclasses import dataclass
 import torch
 from torch.utils.data import DataLoader
 
-from data.load_data import PendulumDataset
+from data.load_data import build_dataset
+from data.data_utils import make_train_val_loaders
+from train.train_utils import generic_train_epoch
 from losses.recon_losses import reconstruction_loss
 from models.autoencoders import AutoEncoder
 from models.schemas import InputParams, TrainingParams, LayerType
@@ -18,29 +20,19 @@ class AEConfig:
 
 def train_autoencoder(config: AEConfig) -> AutoEncoder:
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    dataset = PendulumDataset(**config.data)
-    dataloader = DataLoader(
-        dataset,
-        batch_size=config.training.batch_size,
-        shuffle=True,
-        drop_last=False,
-    )
+    dataset = build_dataset(config.data)
+    train_loader, val_loader = make_train_val_loaders(dataset, config.training)
+    dataloader = train_loader
     model = AutoEncoder(config.model).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=config.training.learning_rate)
+    def ae_loss_fn(model, batch, device):
+        states = batch['state'].to(device)
+        output = model(states)
+        loss = reconstruction_loss(output['reconstruction'], states)
+        return loss, {}
 
     for epoch in range(config.training.epochs):
-        model.train()
-        epoch_loss = 0.0
-        for batch in dataloader:
-            states = batch['state'].to(device)
-            optimizer.zero_grad(set_to_none=True)
-            output = model(states)
-            loss = reconstruction_loss(output['reconstruction'], states)
-            loss.backward()
-            optimizer.step()
-            epoch_loss += loss.item() * states.size(0)
-
-        epoch_loss /= len(dataset)
+        epoch_loss, _ = generic_train_epoch(model, dataloader, optimizer, device, ae_loss_fn)
         if (epoch + 1) % config.training.log_every == 0:
             print(f"Epoch {epoch+1}: recon_loss={epoch_loss:.6f}")
 

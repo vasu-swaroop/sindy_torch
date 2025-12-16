@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+**/*.pyc
+
+# Logs
+*.log
+
+# ML artifacts
+*.pt
+*.pth
+
+.venv
+**/.*.pyc

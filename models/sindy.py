@@ -62,16 +62,105 @@ class SINDyHead(nn.Module):
             torch.zeros(self.library_builder.feature_dim, latent_dim)
         )
         nn.init.xavier_normal_(self.coefficients)
+        self.register_buffer("coefficient_mask", torch.ones_like(self.coefficients))
 
     def forward(self, latent: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:  # type: ignore[override]
         library = self.library_builder(latent) * self.params.library_scaling
-        dynamics = library @ self.coefficients
+        masked_coeffs = self.coefficients * self.coefficient_mask
+        dynamics = library @ masked_coeffs
         return dynamics, library
 
     def sparsify(self) -> None:
         with torch.no_grad():
             mask = self.coefficients.abs() < self.params.threshold
-            self.coefficients[mask] = 0.0
+            self.coefficient_mask[mask] = 0.0
+            self.coefficients.data.mul_(self.coefficient_mask)
+
+    def stlsq(self, library: torch.Tensor, target: torch.Tensor, threshold: float | None = None, max_iter: int = 10) -> None:
+        """Perform Sequential Thresholded Least Squares (STLSQ).
+
+        Args:
+            library: (N, p) feature/library matrix (already scaled as in forward)
+            target: (N, m) target derivatives in latent space
+            threshold: if provided, override self.params.threshold for sparsity
+            max_iter: maximum STLSQ iterations
+
+        The method updates self.coefficients in-place.
+        """
+        if threshold is None:
+            threshold = float(self.params.threshold)
+
+        device = self.coefficients.device
+        dtype = self.coefficients.dtype
+
+        L = library.to(device=device, dtype=dtype)
+        Y = target.to(device=device, dtype=dtype)
+
+        n_features = L.shape[1]
+        n_targets = Y.shape[1]
+
+        # Initial least squares solution via pseudo-inverse
+        try:
+            pinv = torch.linalg.pinv(L)
+            coef = (pinv @ Y).clone()
+        except Exception:
+            # fallback: use normal equation with regularization
+            LtL = L.T @ L
+            reg = 1e-6 * torch.eye(LtL.shape[0], device=device, dtype=dtype)
+            coef = torch.linalg.solve(LtL + reg, L.T @ Y)
+
+        # Iterative thresholding
+        for it in range(max_iter):
+            small_mask = coef.abs() < threshold
+            # Also respect the global mask if already set? 
+            # Ideally STLSQ finds the sparsity pattern from scratch or respects existing constraints.
+            # Here we usually run STLSQ from scratch or on top of current beliefs.
+            # Let's enforce the hard mask if it was somehow manually set to 0, 
+            # but usually STLSQ determines the mask.
+            # However, if we want "global mask" behavior where once it's 0 it stays 0,
+            # we should AND it with self.coefficient_mask.
+            # But usually STLSQ re-evaluates. 
+            # For now, let's let STLSQ determine the new mask, but update self.coefficient_mask at the end.
+            
+            new_coef = coef.clone()
+            
+            for j in range(n_targets):
+                support = (~small_mask[:, j]).nonzero(as_tuple=False).squeeze(1)
+                if support.numel() == 0:
+                    # no active features, leave zeros
+                    new_coef[:, j] = 0.0
+                    continue
+                # Solve least squares on supported features only
+                Ls = L[:, support]
+                Ys = Y[:, j:j+1]
+                try:
+                    pinv_s = torch.linalg.pinv(Ls)
+                    sol = pinv_s @ Ys
+                except Exception:
+                    # fallback using normal equations with tiny regularization
+                    LtLs = Ls.T @ Ls
+                    reg = 1e-6 * torch.eye(LtLs.shape[0], device=device, dtype=dtype)
+                    sol = torch.linalg.solve(LtLs + reg, Ls.T @ Ys)
+                # place back into full vector
+                tmp = torch.zeros((n_features, 1), device=device, dtype=dtype)
+                tmp[support, 0:1] = sol
+                new_coef[:, j:j+1] = tmp
+
+            # apply thresholding
+            new_small_mask = new_coef.abs() < threshold
+            # If no change in supports, we converged
+            if torch.equal(new_small_mask, small_mask):
+                coef = new_coef
+                break
+            coef = new_coef
+
+        # write back
+        with torch.no_grad():
+            self.coefficients.copy_(coef)
+            # Update the buffer mask based on the result
+            self.coefficient_mask.copy_((coef.abs() >= threshold).float())
+            self.coefficients.mul_(self.coefficient_mask)
+
 
 def print_sindy_equations(sindy_head: SINDyHead) -> None:
     """Print the learned SINDy equations in a human-readable format."""

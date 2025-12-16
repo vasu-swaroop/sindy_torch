@@ -1,0 +1,42 @@
+{
+    "data": {
+        "ode_func_path": "data.ode_zoo:pendulum_ode",
+        "n_ics": 50,
+        "t0": 0.0,
+        "t1": 10.0,
+        "dt": 0.05,
+        "state_dim": 2,
+        "ic_range": [
+            [
+                -3.14,
+                3.14
+            ],
+            [
+                -2.1,
+                2.1
+            ]
+        ]
+    },
+    "model": {
+        "input_dim": 2,
+        "latent_dim": 2,
+        "hidden_dims": [
+            64,
+            32
+        ],
+        "activation": "relu"
+    },
+    "sindy": {
+        "latent_dim": 2,
+        "poly_order": 3,
+        "include_sine": true,
+        "threshold": 0.1
+    },
+    "training": {
+        "epochs": 10,
+        "batch_size": 256,
+        "learning_rate": 1e-3,
+        "log_every": 1
+    },
+    "seed": 42
+}

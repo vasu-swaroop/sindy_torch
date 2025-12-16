@@ -1,86 +1,66 @@
 from __future__ import annotations
 from tqdm import tqdm
-from dataclasses import dataclass
+from typing import Optional
 
 import torch
 from torch.utils.data import DataLoader
 
-from data.load_data import PendulumDataset
-from losses.recon_losses import reconstruction_loss, sindy_loss
+from data.load_data import build_dataset
+from data.data_utils import make_train_val_loaders
 from models.autoencoders import SINDyAutoEncoder
-from models.schemas import InputParams, SINDyParams, TrainingParams, LayerType
+from models.schemas import SINDyAEConfig
 from models.sindy import print_sindy_equations
+from train import postprocess
+from train.model_utils import create_model_and_dataset, create_optimizer
+from train.epoch_ops import train_epoch, eval_epoch
+from train.refinement import run_refinement
 
-@dataclass
-class SINDyAEConfig:
-	data: dict
-	model: InputParams
-	sindy: SINDyParams
-	training: TrainingParams
-	recon_weight: float = 1.0
-	sindy_weight: float = 1.0
+def train_sindy_autoencoder(config: SINDyAEConfig) -> tuple[SINDyAutoEncoder, torch.utils.data.Dataset]:
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    
+    # 1. Dataset & Loaders
+    # We can use create_model_and_dataset to get model and dataset
+    model, dataset = create_model_and_dataset(config)
+    
+    train_loader, val_loader = make_train_val_loaders(dataset, config.training, seed=config.seed)
+    
+    # 2. Optimizer
+    optimizer = create_optimizer(model, config)
 
+    # Mask for sequential thresholding
+    active_mask: Optional[torch.Tensor] = None
 
+    # 3. Main Training Loop
+    print(f"Starting training for {config.training.epochs} epochs...")
+    for epoch in tqdm(range(config.training.epochs)):
+        # Train one epoch (enforcing mask if active)
+        train_recon, train_sindy = train_epoch(
+            model, train_loader, optimizer, device, config, mask=active_mask
+        )
 
-def train_sindy_autoencoder(config: SINDyAEConfig) -> SINDyAutoEncoder:
-	device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-	dataset = PendulumDataset(**config.data)
-	loader = DataLoader(
-		dataset,
-		batch_size=config.training.batch_size,
-		shuffle=True,
-	)
-	model = SINDyAutoEncoder(config.model, config.sindy).to(device)
-	optimizer = torch.optim.Adam(model.parameters(), lr=config.training.learning_rate)
+        # Periodic Thresholding
+        if config.training.sequential_thresholding and (epoch > 0) and \
+           ((epoch + 1) % config.training.threshold_frequency == 0):
+            print(f"--- Running Periodic Thresholding (Epoch {epoch+1}) ---")
+            active_mask = postprocess.apply_sequential_thresholding(
+                model, 
+                config.training.coefficient_threshold, 
+                device=device,
+                verbose=True
+            )
+        
+        # Periodic Logging
+        if (epoch + 1) % config.training.log_every == 0:
+            print(f"Epoch {epoch+1}: recon={train_recon:.5f}, sindy={train_sindy:.5f}")
+            print_sindy_equations(model.sindy)
+            if val_loader is not None:
+                val_recon, val_sindy = eval_epoch(model, val_loader, device, config)
+                print(f"  Val: recon={val_recon:.5f}, sindy={val_sindy:.5f}")
 
-	for epoch in tqdm(range(config.training.epochs)):
-		epoch_recon = 0.0
-		epoch_sindy = 0.0
-		for batch in loader:
-			states = batch['state'].to(device)
-			derivatives = batch['derivative'].to(device)
-			optimizer.zero_grad(set_to_none=True)
-			outputs = model(states)
-			recon = reconstruction_loss(outputs['reconstruction'], states)
-			dyn_loss, _ = sindy_loss(
-				outputs['sindy_dynamics'], derivatives, outputs['coefficients'], config.sindy.l1_weight
-			)
-			loss = config.recon_weight * recon + config.sindy_weight * dyn_loss
-			loss.backward()
-			optimizer.step()
-			epoch_recon += recon.item() * states.size(0)
-			epoch_sindy += dyn_loss.item() * states.size(0)
+    # 4. Refinement Phase
+    run_refinement(model, train_loader, optimizer, device, config, active_mask)
 
-		epoch_recon /= len(dataset)
-		epoch_sindy /= len(dataset)
-		if (epoch + 1) % config.training.log_every == 0:
-			print(
-				f"Epoch {epoch+1}: recon={epoch_recon:.5f}, sindy={epoch_sindy:.5f}"
-			)
-			print_sindy_equations(model.sindy)
-
-	model.sindy.sparsify()
-	return model
-
-
-def main() -> None:
-	config = SINDyAEConfig(
-		data=dict(n_ics=128, t0=0.0, t1=10.0, dt=0.05, state_dim=1),
-		model=InputParams(
-			input_dim=1,
-			latent_dim=3,
-			hidden_dims=[128, 64, 32],
-			activation=LayerType.TANH,
-			dropout=0.0,
-			use_batch_norm=False,
-		),
-		sindy=SINDyParams(latent_dim=3, poly_order=3, include_sine=True, threshold=1e-3, l1_weight=1e-5),
-		training=TrainingParams(epochs=30000, batch_size=2048, learning_rate=1e-3, log_every=50),
-		recon_weight=1.0,
-		sindy_weight=10.0,
-	)
-	train_sindy_autoencoder(config)
-
-
-if __name__ == "__main__":
-	main()
+    # Final sparsification just to be safe (syncs model state)
+    model.sindy.sparsify()
+    
+    return model, dataset
