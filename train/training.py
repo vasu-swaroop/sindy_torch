@@ -1,3 +1,4 @@
+"""SINDy Autoencoder training pipeline."""
 from dataclasses import dataclass
 from torch.utils.data import DataLoader, Dataset
 import torch
@@ -7,12 +8,23 @@ from tqdm import tqdm
 from torch.optim import Adam
 import torch.nn as nn
 
-from src.torch_impl.autoencoder import SINDyAEConfig, SINDyAE
-from src.torch_impl.losses import apply_sindy_ae_loss, compute_refinement_loss, compute_loss_components, LossWeights
-from src.torch_impl.utils import save_checkpoint, load_checkpoint, apply_coefficient_thresholding, load_for_transfer_learning
+# Import from centralized locations
+from models.autoencoder import SINDyAE
+from models.schemas import SINDyAEConfig, LossWeights, TrainSettings
+from losses.sindy_losses import (
+    apply_sindy_ae_loss, compute_refinement_loss, compute_loss_components
+)
+
+from train.checkpoint_utils import (
+    save_checkpoint, load_checkpoint, 
+    apply_coefficient_thresholding, load_for_transfer_learning
+)
 from src.core.loss_tracker import LossTracker
 
+
 class SINDyDataset(Dataset):
+    """Dataset for SINDy training with state, derivative, and class labels."""
+    
     def __init__(self, data_dict: Dict[str, np.ndarray]):
         self.x = torch.from_numpy(data_dict['x'].astype(np.float32)).float()
         self.dx = torch.from_numpy(data_dict['dx'].astype(np.float32)).float()
@@ -31,19 +43,8 @@ class SINDyDataset(Dataset):
 
 
 @dataclass
-class TrainSettings:
-    optimizer: str
-    lr: float
-    refinement_epochs: int
-    num_epochs: int
-    batch_size: int
-    threshold_frequency: int
-    coefficient_threshold: float
-    sequential_thresholding: bool
-    max_active_terms: int = None
-
-@dataclass
 class TrainingConfig:
+    """Full training configuration."""
     sindy_ae_config: SINDyAEConfig
     loss_weights: LossWeights
     train_settings: TrainSettings
@@ -52,7 +53,7 @@ class TrainingConfig:
     plot_loss: bool
     load_model_path: Optional[str]
     save_model_path: Optional[str]
-    transfer_learning_path: Optional[str] = None  # Path to pretrained model for transfer learning
+    transfer_learning_path: Optional[str] = None
 
 
 def train_network(
@@ -207,7 +208,7 @@ def generate_dummy_data(data_dim, class_size, batch_size):
 
 def create_dummy_training_config(data_dim=1000, latent_dim=6, num_classes=10):
     """Create a dummy training configuration for testing"""
-    from .autoencoder import dummy_autoencoder
+    from models.autoencoder import dummy_autoencoder
     
     # Create SINDy autoencoder config
     sindy_ae_config = dummy_autoencoder(input_dim=data_dim, latent_dim=latent_dim, num_classes=num_classes)
@@ -218,7 +219,8 @@ def create_dummy_training_config(data_dim=1000, latent_dim=6, num_classes=10):
         sindy_wt_x=1e-4,
         sindy_wt_z=1e-4,
         class_wt=1.0,
-        l1_reg=1e-5
+        l1_reg=1e-5,
+        sindy_reg_wt=1e-5
     )
     
     # Create training settings

@@ -1,18 +1,11 @@
+"""SINDy loss functions for training."""
 from typing import Dict, List
-from dataclasses import dataclass
 import torch
 from torch import nn
 import torch.nn.functional as F
 
-
-@dataclass
-class LossWeights:
-    recon_wt: float
-    sindy_wt_x: float
-    sindy_wt_z: float
-    class_wt: float
-    l1_reg: float
-    sindy_reg_wt: float
+# Import from centralized schemas
+from models.schemas import LossWeights
 
 
 def get_sindy_z_loss(dz_true: torch.Tensor, dz_sindy_pred: torch.Tensor) -> torch.Tensor:

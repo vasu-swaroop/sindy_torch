@@ -1,8 +1,8 @@
 import os
 import yaml
-from src.torch_impl.autoencoder import SINDyConfig, MLPConfig, SINDyAEConfig, Activation, Initialization
-from src.torch_impl.losses import LossWeights
-from src.torch_impl.training import TrainSettings, TrainingConfig
+from models.autoencoder import SINDyConfig, MLPConfig, SINDyAEConfig, Activation, Initialization
+from losses.sindy_losses import LossWeights
+from train.training import TrainSettings, TrainingConfig
 
 def load_yaml_config(config_path):
     """Load configuration from a YAML file."""
