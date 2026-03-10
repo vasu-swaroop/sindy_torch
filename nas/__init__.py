@@ -15,6 +15,10 @@ The NAS module has been refactored into a modular structure:
     nas.storage.*   - SQLite experiment tracking
     nas.adapters.*  - Adapter pattern for training backends
     nas.execution.* - High-level agent orchestration
+    nas.workflow.*  - Git workflow utilities
+    nas.analysis.*  - Comparison and dashboard tools
+    nas.emergent.*  - Emergent architecture operators
+    nas.literature.*- Paper search and orthogonal exploration
 
 Backward-compatible imports from root still work.
 """
@@ -43,6 +47,11 @@ from .emergent_search import (
     EmergentSINDyLibraryMutation,
     EmergentSkipConnection,
     EmergentOperatorLibrarySearch,
+)
+from .paper_referral import (
+    PaperMetadata,
+    PaperReferralClient,
+    NASPaperIntegrator,
 )
 
 # === New Modular Structure Exports (recommended for new code) ===
@@ -73,56 +82,122 @@ from nas.adapters.sindy import (
     PyTorchSINDyTrainerAdapter,
 )
 
-__all__ = [
-    # Backward-compatible exports (deprecated but supported)
-    'ExperimentTracker',
-    'ExperimentRecord',
-    'SearchSpace',
-    'HyperparameterRange',
-    'BaseSearchAlgorithm',
-    'GridSearch',
-    'RandomSearch',
-    'BayesianOptimization',
-    'EvolutionarySearch',
-    'SINDySpecificSearch',
-    'create_search_algorithm',
-    'NASAgent',
-    'AgentConfig',
-    'SearchIterationResult',
-    'SearchSpaceFactory',
-    'GitWorkflow',
-    'ArchitectureComparator',
-    'MetricsDashboard',
-    'EmergentSearchAgent',
-    'EmergentMutationConfig',
-    'create_emergent_agent',
-    'EmergentLayerBirth',
-    'EmergentLayerDeath',
-    'EmergentOperatorSwap',
-    'EmergentLatentInteraction',
-    'EmergentArchitecturalCompression',
-    'EmergentSINDyLibraryMutation',
-    'EmergentSkipConnection',
-    'EmergentOperatorLibrarySearch',
+from nas.workflow import (
+    GitInfo,
+    GitWorkflow as CoreGitWorkflow,
+    hash_config,
+    generate_experiment_name,
+    format_experiment_branch,
+)
 
-    # New modular exports (recommended)
-    'CoreHyperparameterRange',
-    'CoreSearchSpace',
-    'CoreBaseSearchAlgorithm',
-    'CoreGridSearch',
-    'CoreRandomSearch',
-    'CoreBayesianOptimization',
-    'CoreEvolutionarySearch',
-    'CoreSINDySpecificSearch',
-    'core_create_search_algorithm',
-    'SINDySearchSpaces',
-    'StorageExperimentTracker',
-    'StorageExperimentRecord',
-    'ExecutionNASAgent',
-    'ExecutionAgentConfig',
-    'SINDyModelAdapter',
-    'SINDyTrainerAdapter',
-    'ModelConfig',
-    'PyTorchSINDyModelAdapter',
-    'PyTorchSINDyTrainerAdapter',
+from nas.analysis import (
+    ComparisonResult as AnalysisComparisonResult,
+    ArchitectureComparator as AnalysisArchitectureComparator,
+    MetricsDashboard as AnalysisMetricsDashboard,
+    export_comparison_results,
+)
+
+from nas.emergent import (
+    EmergentMutationConfig as EmergentMutationConfig,
+    EmergentMutationOperator,
+    EmergentLayerBirth as EmergentLayerBirth,
+    EmergentLayerDeath as EmergentLayerDeath,
+    EmergentOperatorSwap as EmergentOperatorSwap,
+    EmergentLatentInteraction as EmergentLatentInteraction,
+    EmergentArchitecturalCompression as EmergentArchitecturalCompression,
+    EmergentSINDyLibraryMutation as EmergentSINDyLibraryMutation,
+    EmergentSkipConnection as EmergentSkipConnection,
+    EmergentOperatorLibrarySearch as EmergentOperatorLibrarySearch,
+    SearchIterationResult as EmergentSearchIterationResult,
+    EmergentSearchConfig,
+    EmergentSearchAgent as EmergentSearchAgent,
+    create_emergent_agent as emergent_create_emergent_agent,
+    EmergentEvolutionaryAgent,
+)
+
+from nas.literature import (
+    PaperMetadata as LiteraturePaperMetadata,
+    PaperReferralClient as LiteraturePaperReferralClient,
+    NASPaperIntegrator as LiteratureNASPaperIntegrator,
+    quick_search,
+    explore_sindy_architectures,
+)
+
+__all__ = [
+    # Legacy exports (deprecated but supported for backward compatibility)
+    "ExperimentTracker",
+    "ExperimentRecord",
+    "SearchSpace",
+    "HyperparameterRange",
+    "BaseSearchAlgorithm",
+    "GridSearch",
+    "RandomSearch",
+    "BayesianOptimization",
+    "EvolutionarySearch",
+    "SINDySpecificSearch",
+    "create_search_algorithm",
+    "NASAgent",
+    "AgentConfig",
+    "SearchIterationResult",
+    "SearchSpaceFactory",
+    "GitWorkflow",
+    "ArchitectureComparator",
+    "MetricsDashboard",
+    "EmergentSearchAgent",
+    "EmergentMutationConfig",
+    "create_emergent_agent",
+    "EmergentLayerBirth",
+    "EmergentLayerDeath",
+    "EmergentOperatorSwap",
+    "EmergentLatentInteraction",
+    "EmergentArchitecturalCompression",
+    "EmergentSINDyLibraryMutation",
+    "EmergentSkipConnection",
+    "EmergentOperatorLibrarySearch",
+    "PaperMetadata",
+    "PaperReferralClient",
+    "NASPaperIntegrator",
+    # Core exports (new modular structure)
+    "CoreHyperparameterRange",
+    "CoreSearchSpace",
+    "CoreBaseSearchAlgorithm",
+    "CoreGridSearch",
+    "CoreRandomSearch",
+    "CoreBayesianOptimization",
+    "CoreEvolutionarySearch",
+    "CoreSINDySpecificSearch",
+    "core_create_search_algorithm",
+    "SINDySearchSpaces",
+    "StorageExperimentTracker",
+    "StorageExperimentRecord",
+    "ExecutionNASAgent",
+    "ExecutionAgentConfig",
+    "SINDyModelAdapter",
+    "SINDyTrainerAdapter",
+    "ModelConfig",
+    "PyTorchSINDyModelAdapter",
+    "PyTorchSINDyTrainerAdapter",
+    # Workflow exports (new modular structure)
+    "GitInfo",
+    "CoreGitWorkflow",
+    "hash_config",
+    "generate_experiment_name",
+    "format_experiment_branch",
+    # Analysis exports (new modular structure)
+    "AnalysisComparisonResult",
+    "AnalysisArchitectureComparator",
+    "AnalysisMetricsDashboard",
+    "export_comparison_results",
+    # Emergent exports (new modular structure)
+    "EmergentSearchIterationResult",
+    "EmergentSearchConfig",
+    "EmergentMutationOperator",
+    "emergent_create_emergent_agent",
+    "EmergentEvolutionaryAgent",
+    # Literature exports (new modular structure)
+    "LiteraturePaperMetadata",
+    "LiteraturePaperReferralClient",
+    "LiteratureNASPaperIntegrator",
+    "quick_search",
+    "explore_sindy_architectures",
 ]
