@@ -414,8 +414,8 @@ class EmergentEvolutionaryAgent(EmergentSearchAgent):
 
     def __init__(
         self,
-        initial_pop_size: int = 10,
         training_fn: Callable[[Dict[str, Any]], Dict[str, float]],
+        initial_pop_size: int = 10,
         seed: Optional[int] = None,
     ):
         """Initialize evolutionary emergent agent.
