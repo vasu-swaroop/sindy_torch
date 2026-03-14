@@ -127,14 +127,15 @@ def train_network(
                 loss_tracker.update_losses(val_losses, 'val')
                 loss_tracker.print_losses(epoch, 'training')
 
-        #Apply Sequential thresholding               
+        # Apply Sequential thresholding
         if train_settings.sequential_thresholding and (epoch % train_settings.threshold_frequency == 0) and (epoch > 0):
             num_terms = apply_coefficient_thresholding(model, train_settings.coefficient_threshold)
             loss_tracker.sindy_model_terms.append(num_terms)
             print(f"THRESHOLDING: {num_terms} active coefficients")
-        
-        if num_terms<train_settings.max_active_terms:
-            print("Maximum active terms in RHS achieved, begining the refinement phase")
+
+        # Check max active terms (only if set)
+        if train_settings.max_active_terms is not None and num_terms < train_settings.max_active_terms:
+            print("Maximum active terms in RHS achieved, beginning the refinement phase")
             break
     
     # Refinement Phase
