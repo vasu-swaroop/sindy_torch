@@ -1,0 +1,62 @@
+# Neural Architecture Search Base Configuration
+# Used as template for NAS experiment trials
+
+training_config:
+  # Experiment organization
+  experiments_dir: "nas_experiments"
+  experiment_name: "default_nas_run"
+  print_progress: true
+  print_frequency: 50
+  plot_loss: true
+
+model_config:
+  # Searchable parameters below (will vary per trial)
+  input_dim: 1024
+  latent_dim: 8  # Will be searched in [4, 8, 16]
+  num_classes: 6
+  ae_widths: [512, 128, 32]  # Will be searched
+  classifier_widths: [8, 8]
+  activation: "relu"
+  initialization: "xavier"
+
+sindy_config:
+  model_order: 1
+  poly_order: 2  # Will be searched in [1, 2, 3]
+  include_sine: true  # Will be searched
+  include_exp: true  # Will be searched
+  include_tan: false
+  include_log: false
+  include_reciprocal_func: true
+
+loss_weights:
+  recon_wt: 100.0
+  sindy_wt_z: 0.01
+  sindy_wt_x: 0.1
+  class_wt: 1.0
+  l1_reg: 0.01
+  sindy_reg_wt: 0.008
+
+train_settings:
+  optimizer: "adam"
+  lr: 0.001
+  num_epochs: 1000
+  refinement_epochs: 500
+  batch_size: 1024
+  threshold_frequency: 10
+  coefficient_threshold: 0.5
+  sequential_thresholding: true
+  max_active_terms: null
+
+# NAS-specific search configuration
+nas_search_config:
+  algorithm: "random"  # grid, random, bayesian, evolutionary
+  n_trials: 50
+  objective_metric: "reconstruction_loss"
+  seed: 42
+
+  search_space:
+    latent_dim: [4, 8, 16]
+    poly_order: [1, 2, 3]
+    ae_widths_base: [32, 64, 128, 256]
+    include_sine: [true, false]
+    include_exp: [true, false]
