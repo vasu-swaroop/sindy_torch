@@ -1,0 +1,21 @@
+Show live progress of NAS experiments.
+
+Usage: nas-progress [OPTIONS]
+
+Options:
+  --watch          Continuously update (like 'tail -f')
+  --leaderboard    Show current leaderboard only
+  --experiment <ID> Show details for specific experiment
+  --stats          Show aggregate statistics
+
+Examples:
+  nas-progress                    # Basic progress overview
+  nas-progress --watch            # Live updating view
+  nas-progress --leaderboard      # Current top performers
+  nas-progress --experiment 123   # Details for experiment #123
+
+Shows:
+- Overall progress (total experiments, status breakdown)
+- Live leaderboard of best configurations
+- Per-experiment progress and elapsed time
+- Git branch info for each trial

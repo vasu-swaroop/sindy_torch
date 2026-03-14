@@ -1,0 +1,25 @@
+Add comment/prod to an experiment agent to guide exploration.
+
+Usage: nas-comment <EXPERIMENT_ID> "<YOUR COMMENT>" [--type TYPE]
+
+Arguments:
+  EXPERIMENT_ID     ID of the experiment to guide
+  YOUR COMMENT      Your comment or direction suggestion (quoted string)
+
+Options:
+  --type <type>     Comment type: general, refocus, explore_orthogonal (default: general)
+
+Examples:
+  nas-comment 123 "Try smaller latent dimensions"
+  nas-comment 456 "Focus on high sparsity architectures" --type refocus
+  nas-comment 789 "Explore beyond MLP encoders" --type explore_orthogonal
+
+Effects:
+- Adds guidance note to the experiment's agent
+- System generates suggestions based on your comment type
+- Suggestions appear in agent iteration for adaptive search
+
+Types explained:
+- general: Standard feedback, logged for analysis
+- refocus: Re-evaluate search focus based on your guidance
+- explore_orthogonal: Suggest exploring related but distinct research directions

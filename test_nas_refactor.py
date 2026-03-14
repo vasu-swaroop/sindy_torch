@@ -24,7 +24,7 @@ def test_import_core():
 
 def test_import_spaces():
     print("Testing nas.spaces...")
-    from nas.spaces.sindy_spaces import SINDySearchSpaces
+    from nas.spaces.sindy_spaces import SINDySearchSpaces``
     spaces = SINDySearchSpaces()
     basic = spaces.create_sindy_basic()
     assert basic.name == "sindy_basic"

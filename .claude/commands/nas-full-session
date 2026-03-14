@@ -1,0 +1,26 @@
+Run complete NAS session with orthogonal exploration.
+
+Usage: nas-full-session [SEARCH_TYPE] [OPTIONAL ARGUMENTS]
+
+Arguments:
+  SEARCH_TYPE    basic | full | classification (default: basic)
+
+Options:
+  --n <N>            Number of trials to run (default: 100)
+  --algo <type>      Search algorithm: grid, random, bayesian, evolutionary (default: bayesian)
+  --objective <m>    Metric to optimize: reconstruction_loss, sparsity_ratio (default: reconstruction_loss)
+  --show-par         Show Pareto front at end
+  --orthogonal       Include orthogonal exploration after search completes
+  --n-top <N>        Number of top configurations to show (default: 10)
+
+Examples:
+  nas-full-session basic                # Quick basic search, 100 trials
+  nas-full-session full --n 50          # Full space, fewer trials
+  nas-full-session classification --algo bayesian --show-par   # Classification with Pareto
+  nas-full-session full --orthogonal     # After search, explore orthogonal directions
+
+This command handles complete workflow:
+1. Define search space based on type
+2. Run Bayesian/other optimization for N trials
+3. Analyze results via Pareto front
+4. (Optional) Explore orthogonal research directions via MCP paper integration

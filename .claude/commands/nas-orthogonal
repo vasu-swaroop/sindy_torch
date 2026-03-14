@@ -1,0 +1,26 @@
+Discover orthogonal research directions for continued exploration.
+
+Usage: nas-orthogonal [OPTIONS]
+
+Options:
+  --iterations <N>      Number of directions to explore (default: 5)
+  --show-papers         Include related paper suggestions from MCP
+  --focus <terms>       Custom focus terms (comma-separated, default: SINDy,autoencoder)
+  --score-threshold <S> Minimum innovation score threshold (default: 0.7)
+
+Examples:
+  nas-orthogonal                    # Explore 5 orthogonal directions
+  nas-orthogonal --iterations 10    # More extensive exploration
+  nas-orthogonal --show-papers      # Include paper references
+  nas-orthogonal --focus "SINDy,money_transformer"  # Custom focus
+
+Outputs:
+- Novel research directions not in current search space
+- Innovation scores for each direction
+- Rationale for orthogonal suggestions
+- (Optional) Related papers from arXiv/MCP integration
+
+Example output:
+1. Neural ODE formulations of SINDy
+   Rationale: Replace algebraic dynamics with continuous-time neural ODEs
+   Estimated innovation score: 0.85

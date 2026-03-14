@@ -1,0 +1,14 @@
+Run a full NAS experiment with auto-tracking and comparison.
+
+Usage: nas-run-exp [SEARCH_TYPE] [--n <trials>] [--algo <algorithm>]
+Arguments:
+  SEARCH_TYPE    basic | full | classification (default: basic)
+
+Options:
+  --n            Number of trials (default: 50)
+  --algo         Search algorithm: grid, random, bayesian, evolutionary
+  --objective    Metric to optimize: reconstruction_loss, sparsity_ratio
+  --show-par     Show Pareto front at end
+
+Example:
+  nas-run-exp full --n 100 --algo bayesian --objective sparsity_ratio --show-par

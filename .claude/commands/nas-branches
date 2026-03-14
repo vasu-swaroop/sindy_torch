@@ -1,0 +1,23 @@
+List and manage experiment git branches.
+
+Usage: nas-branches [COMMAND] [OPTIONS]
+
+Commands:
+  list              List all experiment branches (default)
+  clean <N>         Keep only last N experiments, delete rest
+  info <BRANCH>     Show details for specific branch
+  cherry <EXP_ID>   Cherry-pick experiment to master branch
+
+Options:
+  --all             Include failed/purged experiments
+  --verbose         Show commit hashes and timestamps
+
+Examples:
+  nas-branches                                    # List all branches
+  nas-branches list                               # Explicit list command
+  nas-branches clean 20                           # Keep last 20, delete older
+  nas-branches info exp_123_abc123                # Branch details
+  nas-branches cherry 456                         # Cherry-pick experiment to master
+
+Branch naming convention: exp_<experiment_id>_<config_hash_short>
+Example branches: exp_123_a1b2c3d4, exp_456_xyz789ab

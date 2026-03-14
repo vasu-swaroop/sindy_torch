@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""
+Run Neural Architecture Search experiment.
+
+Usage: nas-run-search [--algo <algorithm>] [--n-trials <count>] [--search-type <type>]
+Options:
+  --algo      Search algorithm: grid, random, bayesian, evolutionary (default: random)
+  --n-trials  Number of trials to run (default: 50)
+  --search-type  Search space type: basic, full, classification (default: basic)
+  --objective Metric to optimize: reconstruction_loss, sparsity_ratio (default: reconstruction_loss)
+  --show-par  Show Pareto front after completion
+
+Example:
+  nas-run-search --algo bayesian --n-trials 100 --search-type full --objective sparsity_ratio
+"""
+
+import sys
+import argparse
+
+def main():
+    parser = argparse.ArgumentParser(description='Run NAS experiment')
+    parser.add_argument('--algo', default='random', help='Search algorithm')
+    parser.add_argument('--n-trials', type=int, default=50, help='Number of trials')
+    parser.add_argument('--search-type', default='basic', help='Search space type')
+    parser.add_argument('--objective', default='reconstruction_loss', help='Optimization objective')
+    parser.add_argument('--show-par', action='store_true', help='Show Pareto front')
+
+    args = parser.parse_args()
+
+    # Import NAS modules
+    from nas.agent import NASAgent, AgentConfig, SearchSpaceFactory
+    from nas.experiment_tracker import ExperimentTracker
+    from nas.comparison import ArchitectureComparator, MetricsDashboard
+
+    print(f"Starting NAS experiment:")
+    print(f"  Algorithm: {args.algo}")
+    print(f"  Trials: {args.n_trials}")
+    print(f"  Objective: {args.objective}")
+
+    # Get search space
+    search_space = getattr(SearchSpaceFactory, f'create_{args.search_type}', SearchSpaceFactory.create_sindy_basic)()
+
+    # Configure agent
+    config = AgentConfig(
+        search_algorithm=args.algo,
+        n_trials=args.n_trails,
+        objective_metric=args.objective
+    )
+
+    # Run search
+    agent = NASAgent(search_space, config)
+
+    for result in agent.run():
+        print(f"\nTrial {result.trial_id}:")
+        print(f"  Config: latent_dim={result.config.get('latent_dim')}, poly_order={result.config.get('poly_order')}")
+        print(f"  Recon Loss: {result.metrics.get('reconstruction_loss', 'N/A'):.4f}")
+
+    # Show results
+    print("\n=== Best Configuration ===")
+    best = agent.get_best_config()
+    for k, v in best.items():
+        print(f"  {k}: {v}")
+
+    if args.show_par:
+        print("\n=== Pareto Front ===")
+        comparator = ArchitectureComparator(agent.tracker)
+        dashboard = MetricsDashboard(comparator)
+        report = dashboard.generate_summary_report()
+        print(report)
+
+if __name__ == '__main__':
+    main()

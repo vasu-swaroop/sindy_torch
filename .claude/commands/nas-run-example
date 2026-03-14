@@ -1,0 +1,19 @@
+Run NAS example script with configurable options.
+
+Usage: nas-run-example [OPTIONS]
+
+Options:
+  --n <N>              Number of trials (default: 5)
+  --real-training      Use actual SINDy training (requires confirmation)
+  --algo <type>        Search algorithm: random, bayesian, grid, evolutionary
+
+Example:
+  nas-run-example                    # Quick simulation, 5 trials
+  nas-run-example --n 10             # 10 simulated trials
+  nas-run-example --real-training    # Full training with pendulum dataset
+
+This runs examples/nas_example.py and shows complete NAS workflow including:
+- Search space definition
+- Agent configuration
+- Trial execution (simulated or real)
+- Results analysis and Pareto front display

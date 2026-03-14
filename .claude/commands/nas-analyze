@@ -1,0 +1,25 @@
+Analyze completed NAS experiments with interactive reporting.
+
+Usage: nas-analyze [EXPERIMENT_ID] [OPTIONS]
+
+Arguments:
+  EXPERIMENT_ID   (Optional) Specific experiment ID to analyze in detail
+
+Options:
+  --all            Analyze all completed experiments
+  --top <N>        Number of top results to show (default: 10)
+  --format <type>  Output format: text, json, table (default: text)
+  --save <path>    Save analysis report to file
+  --pareto         Focus on Pareto front only
+
+Examples:
+  nas-analyze                     # Analyze all completed experiments
+  nas-analyze --all --top 20      # Show top 20 from all
+  nas-analyze 123 --format json   # JSON output for specific experiment
+  nas-analyze --pareto            # Pareto front analysis only
+
+Outputs:
+- Pareto-optimal configurations (sparsity vs accuracy tradeoff)
+- Best by individual metrics
+- Architecture groupings (by latent_dim, poly_order)
+- Statistical summaries

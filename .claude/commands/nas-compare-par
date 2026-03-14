@@ -1,0 +1,10 @@
+Show Pareto front for completed NAS experiments.
+
+Usage: nas-compare-par [--n-top <number>]
+
+Options:
+  --n-top   Number of top configurations to show (default: 10)
+
+Example:
+  nas-compare-par --n-top 20
+  nas-compare-par  # uses default of 10

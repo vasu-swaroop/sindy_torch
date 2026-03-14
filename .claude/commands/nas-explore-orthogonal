@@ -1,0 +1,13 @@
+Perform orthogonal exploration to discover novel research directions.
+
+Usage: nas-explore-orthogonal [--iterations <n>] [--show-papers]
+
+Options:
+  --iterations   Number of orthogonal directions to explore (default: 5)
+  --show-papers  Include related paper suggestions from MCP literature search
+
+This implements "agentic orthogonal exploration" - discovering ideas that are
+different but potentially complementary to current search directions.
+
+Example:
+  nas-explore-orthogonal --iterations 10 --show-papers
