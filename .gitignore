@@ -1,6 +1,9 @@
 # Python
 __pycache__/
 **/*.pyc
+*.py[cod]
+*$py.class
+**/__pycache__/*.pyc
 
 # Logs
 *.log
@@ -8,6 +11,34 @@ __pycache__/
 # ML artifacts
 *.pt
 *.pth
+*.onnx
 
-.venv
-**/.*.pyc
+# Databases and experiment data
+nas_experiments.db
+*.db
+nas_results/
+
+# Virtual environments
+.venv/
+env/
+.env/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS generated
+.DS_Store
+Thumbs.db
+
+# Large model files (check with git-lfs if needed)
+**/*.pt
+**/*.pth
+**/*.onnx
+
+# Generated outputs
+outputs/
+results/
