@@ -1,32 +1,31 @@
 """SINDy Autoencoder with classification head and Jacobian-based dynamics."""
+
 from torch.autograd.functional import jacobian
-import torch
-from torch import nn
 import math
+
 from einops import einsum
+from torch.autograd.functional import jacobian
 from torch.func import jacrev, vmap
+from torch import nn
 
 # Import schemas from centralized location
-from .schemas import (
-    Activation, Initialization, MLPConfig, 
-    SINDyConfig, SINDyAEConfig
-)
+from .schemas import Activation, Initialization, MLPConfig, SINDyConfig, SINDyAEConfig
 
 
 class MLP(nn.Module):
     """Multi-layer perceptron with configurable architecture."""
-    
+
     def __init__(self, ae_config: MLPConfig):
         super().__init__()
         self.layers = []
         weights = [ae_config.input_dim] + ae_config.weights
         self.init_fn = ae_config.initialization
-        
+
         # Hidden layers
         for i in range(len(weights) - 1):
-            self.layers.append(nn.Linear(weights[i], weights[i+1]))
+            self.layers.append(nn.Linear(weights[i], weights[i + 1]))
             self.layers.append(ae_config.activation())
-        
+
         # Output layer (no activation)
         self.layers.append(nn.Linear(weights[-1], ae_config.out_dim))
         self.layers = nn.ModuleList(self.layers)
@@ -44,7 +43,7 @@ class MLP(nn.Module):
 
 class SINDy(nn.Module):
     """SINDy library and coefficient module."""
-    
+
     def __init__(self, sindy_config: SINDyConfig):
         super().__init__()
         self.sindy_config = sindy_config
@@ -56,8 +55,7 @@ class SINDy(nn.Module):
         )
         # Mask for thresholding (buffer = not a parameter)
         self.register_buffer(
-            "coefficient_mask", 
-            torch.ones(self.library_size, sindy_config.latent_dim)
+            "coefficient_mask", torch.ones(self.library_size, sindy_config.latent_dim)
         )
         self._init_coefficients()
 
@@ -66,19 +64,23 @@ class SINDy(nn.Module):
         """Initialize SINDy coefficients based on config."""
         init_type = self.sindy_config.innitialization_type
         value_set = self.sindy_config.innitialization_set
-        
-        if init_type == 'uniform_discrete':
-            values = torch.tensor(value_set, device=self.coefficients.device,
-                                  dtype=self.coefficients.dtype)
-            idx = torch.randint(0, len(values), self.coefficients.shape,
-                               device=self.coefficients.device)
+
+        if init_type == "uniform_discrete":
+            values = torch.tensor(
+                value_set,
+                device=self.coefficients.device,
+                dtype=self.coefficients.dtype,
+            )
+            idx = torch.randint(
+                0, len(values), self.coefficients.shape, device=self.coefficients.device
+            )
             self.coefficients.copy_(values[idx])
-        elif init_type == 'uniform_continuous':
+        elif init_type == "uniform_continuous":
             assert len(value_set) == 2, "Value set must be (min, max)"
             nn.init.uniform_(self.coefficients, value_set[0], value_set[1])
-        elif init_type == 'xavier':
+        elif init_type == "xavier":
             nn.init.xavier_normal_(self.coefficients)
-        elif init_type == 'kaiming':
+        elif init_type == "kaiming":
             nn.init.kaiming_normal_(self.coefficients)
 
     def _count_library_size(self) -> int:
@@ -86,17 +88,22 @@ class SINDy(nn.Module):
         config = self.sindy_config
         count = 1  # constant term
         count += config.latent_dim  # linear terms
-        
+
         # Nonlinear function transformations
-        for flag in [config.include_sine, config.include_tan, config.include_log,
-                     config.include_exp, config.include_reciprocal_func]:
+        for flag in [
+            config.include_sine,
+            config.include_tan,
+            config.include_log,
+            config.include_exp,
+            config.include_reciprocal_func,
+        ]:
             if flag:
                 count += config.latent_dim
-        
+
         # Polynomial terms
         for order in range(2, config.poly_order + 1):
             count += math.comb(config.latent_dim + order - 1, order)
-        
+
         return count
 
     def _build_library(self, z: torch.Tensor) -> torch.Tensor:
@@ -104,13 +111,13 @@ class SINDy(nn.Module):
         config = self.sindy_config
         batch_size, latent_dim = z.shape
         device, dtype = z.device, z.dtype
-        
+
         features = [torch.ones(batch_size, device=device, dtype=dtype)]  # constant
-        
+
         # Linear terms
         for i in range(latent_dim):
             features.append(z[:, i])
-        
+
         # Nonlinear transforms
         if config.include_reciprocal_func:
             for i in range(latent_dim):
@@ -127,7 +134,7 @@ class SINDy(nn.Module):
         if config.include_sine:
             for i in range(latent_dim):
                 features.append(torch.sin(z[:, i]))
-        
+
         # Polynomial terms
         for order in range(2, config.poly_order + 1):
             for indices in self._poly_indices(order, latent_dim):
@@ -135,7 +142,7 @@ class SINDy(nn.Module):
                 for idx in indices[1:]:
                     term = term * z[:, idx]
                 features.append(term)
-        
+
         return torch.stack(features, dim=1)
 
     def _poly_indices(self, order: int, dim: int):
@@ -170,7 +177,7 @@ class SINDy(nn.Module):
 
 class SINDyAE(nn.Module):
     """SINDy Autoencoder with classification head."""
-    
+
     def __init__(self, sindy_ae_config: SINDyAEConfig):
         super().__init__()
         self.encoder = MLP(sindy_ae_config.encoder_config)
@@ -181,91 +188,88 @@ class SINDyAE(nn.Module):
     def forward(self, x: torch.Tensor) -> dict:
         # Encode
         z = self.encoder(x)
-        
+
         # Compute Jacobians for dynamics
         enc_grads = vmap(jacrev(self.encoder))(x)
-        
+
         # Decode (reconstruction)
         x_recon = self.decoder(z)
         dec_grads = vmap(jacrev(self.decoder))(z)
-        
+
         # Classification
         class_score = self.classification_head(z)
-        
+
         # SINDy prediction
         feature_matrix = self.sindy(z)
         masked_coeffs = self.sindy.coefficients * self.sindy.coefficient_mask
-        sindy_predict = einsum(feature_matrix, masked_coeffs, 'B F, F d -> B d')
-        
+        sindy_predict = einsum(feature_matrix, masked_coeffs, "B F, F d -> B d")
+
         return {
-            'z': z,
-            'enc_grads': enc_grads,
-            'dec_grads': dec_grads,
-            'x_recon': x_recon,
-            'class_score': class_score,
-            'sindy_predict': sindy_predict,
-            'feature_matrix': feature_matrix
+            "z": z,
+            "enc_grads": enc_grads,
+            "dec_grads": dec_grads,
+            "x_recon": x_recon,
+            "class_score": class_score,
+            "sindy_predict": sindy_predict,
+            "feature_matrix": feature_matrix,
         }
 
 
 # === Factory function ===
 
+
 def create_sindy_ae_config(
-    input_dim: int = 1024, 
-    latent_dim: int = 8, 
+    input_dim: int = 1024,
+    latent_dim: int = 8,
     num_classes: int = 6,
     ae_widths: list[int] = None,
     classifier_widths: list[int] = None,
     poly_order: int = 1,
     include_sine: bool = True,
-    include_exp: bool = True
+    include_exp: bool = True,
 ) -> SINDyAEConfig:
     """Create a SINDyAE configuration with sensible defaults."""
     ae_widths = ae_widths or [512, 128, 32]
     classifier_widths = classifier_widths or [8, 8]
-    
+
     encoder_config = MLPConfig(
-        weights=ae_widths, 
-        activation=Activation.RELU, 
-        out_dim=latent_dim, 
+        weights=ae_widths,
+        activation=Activation.RELU,
+        out_dim=latent_dim,
         input_dim=input_dim,
-        initialization=Initialization.XAVIER
+        initialization=Initialization.XAVIER,
     )
     decoder_config = MLPConfig(
-        weights=ae_widths[::-1], 
-        activation=Activation.RELU, 
-        out_dim=input_dim, 
+        weights=ae_widths[::-1],
+        activation=Activation.RELU,
+        out_dim=input_dim,
         input_dim=latent_dim,
-        initialization=Initialization.XAVIER
+        initialization=Initialization.XAVIER,
     )
     class_config = MLPConfig(
-        weights=classifier_widths, 
-        activation=Activation.RELU, 
-        out_dim=num_classes, 
+        weights=classifier_widths,
+        activation=Activation.RELU,
+        out_dim=num_classes,
         input_dim=latent_dim,
-        initialization=Initialization.XAVIER
+        initialization=Initialization.XAVIER,
     )
     sindy_config = SINDyConfig(
-        latent_dim=latent_dim, 
-        model_order=1, 
+        latent_dim=latent_dim,
+        model_order=1,
         poly_order=poly_order,
-        include_sine=include_sine, 
-        include_exp=include_exp
+        include_sine=include_sine,
+        include_exp=include_exp,
     )
-    
+
     return SINDyAEConfig(
         encoder_config=encoder_config,
         decoder_config=decoder_config,
         class_config=class_config,
-        sindy_config=sindy_config
+        sindy_config=sindy_config,
     )
 
 
-# Backward compatibility alias
-dummy_autoencoder = create_sindy_ae_config
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     # Quick test
     config = create_sindy_ae_config()
     model = SINDyAE(config)

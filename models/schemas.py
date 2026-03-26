@@ -1,4 +1,5 @@
 """Centralized configuration schemas for SINDy models and training."""
+
 from enum import Enum
 from typing import Any, Callable, Optional, Sequence, Union
 from dataclasses import dataclass, field
@@ -8,8 +9,10 @@ import dataclasses
 
 # === Enums ===
 
+
 class LayerType(Enum):
     """Activation types for build_mlp style."""
+
     LINEAR = "linear"
     TANH = "tanh"
     RELU = "relu"
@@ -18,8 +21,9 @@ class LayerType(Enum):
 
 class Initialization(Enum):
     """Weight initialization methods."""
-    XAVIER = 'xavier'
-    KAIMING = 'kaiming'
+
+    XAVIER = "xavier"
+    KAIMING = "kaiming"
 
     def __call__(self, tensor):
         if self == Initialization.XAVIER:
@@ -30,11 +34,12 @@ class Initialization(Enum):
 
 class Activation(Enum):
     """Activation function enum with callable interface."""
+
     RELU = nn.ReLU
     ELU = nn.ELU
     TANH = nn.Tanh
     IDENTITY = nn.Identity
-    
+
     def __call__(self):
         return self.value()
 
@@ -48,9 +53,11 @@ class ComponentType(Enum):
 
 # === Model Configuration ===
 
+
 @dataclass
 class MLPConfig:
     """Configuration for MLP layers."""
+
     weights: list[int]  # hidden layer widths
     activation: Activation
     out_dim: int
@@ -61,6 +68,7 @@ class MLPConfig:
 @dataclass
 class SINDyConfig:
     """SINDy library configuration with function options."""
+
     latent_dim: int
     model_order: int = 1
     poly_order: int = 2
@@ -76,7 +84,7 @@ class SINDyConfig:
     # Coefficient initialization
     innitialization_type: str | None = None
     innitialization_set: tuple | None = (1,)
-    
+
     def __post_init__(self):
         if self.model_order != 1:
             raise ValueError("Only first order ODE supported as of now")
@@ -85,6 +93,7 @@ class SINDyConfig:
 @dataclass
 class SINDyAEConfig:
     """Full SINDy Autoencoder configuration."""
+
     encoder_config: MLPConfig
     decoder_config: MLPConfig
     class_config: MLPConfig
@@ -93,9 +102,11 @@ class SINDyAEConfig:
 
 # === Loss Configuration ===
 
+
 @dataclass
 class LossWeights:
     """Loss weight configuration for SINDy training."""
+
     recon_wt: float
     sindy_wt_x: float
     sindy_wt_z: float
@@ -106,9 +117,11 @@ class LossWeights:
 
 # === Training Configuration ===
 
+
 @dataclass
 class TrainSettings:
     """Training hyperparameters."""
+
     optimizer: str
     lr: float
     num_epochs: int
@@ -126,9 +139,11 @@ class TrainSettings:
 
 # === Data Configuration ===
 
+
 @dataclass
 class ODEDataConfig:
     """Configuration for generating trajectories from an arbitrary ODE."""
+
     ode_func: Optional[Callable] = None
     ode_func_path: Optional[str] = None
     n_ics: int = 10
@@ -144,9 +159,11 @@ class ODEDataConfig:
 
 # === Auxiliary Configs (for build_mlp style) ===
 
+
 @dataclass
 class InputParams:
     """Configuration for autoencoders using build_mlp."""
+
     input_dim: int
     latent_dim: int
     hidden_dims: list[int] = field(default_factory=lambda: [128, 64])
@@ -154,15 +171,16 @@ class InputParams:
     dropout: float = 0.0
     use_batch_norm: bool = False
     cnn_channels: list[int] | None = None
-    
+
     def __post_init__(self):
         if isinstance(self.activation, str):
             self.activation = LayerType(self.activation)
 
 
-@dataclass 
+@dataclass
 class SINDyParams:
     """Simplified SINDy params for SINDyAutoEncoder."""
+
     latent_dim: int
     poly_order: int = 3
     include_sine: bool = False
@@ -175,6 +193,7 @@ class SINDyParams:
 @dataclass
 class FSQParams:
     """Finite Scalar Quantization params."""
+
     levels: int = 8
     beta: float = 0.25
 
@@ -182,6 +201,7 @@ class FSQParams:
 @dataclass
 class TrainingParams:
     """Training params for run_train.py style."""
+
     epochs: int = 1000
     batch_size: int = 512
     learning_rate: float = 1e-3
@@ -197,6 +217,7 @@ class TrainingParams:
 @dataclass
 class SINDyAEConfigAlt:
     """Alternative config for run_train.py style training."""
+
     data: Union[dict, ODEDataConfig]
     model: InputParams
     sindy: SINDyParams
@@ -211,7 +232,7 @@ class SINDyAEConfigAlt:
         data_cfg = cfg.get("data", {})
         if isinstance(data_cfg, dict) and "ode_func" in data_cfg:
             data_cfg = ODEDataConfig(**data_cfg)
-        
+
         return cls(
             data=data_cfg,
             model=InputParams(**cfg.get("model", {})),
@@ -221,26 +242,3 @@ class SINDyAEConfigAlt:
             sindy_weight=cfg.get("sindy_weight", 1.0),
             seed=cfg.get("seed", 0),
         )
-
-
-# === Legacy Dataclasses ===
-
-@dataclass
-class Layer_dict:
-    input_dim: int
-    output_dim: int
-    depth_idx: int
-    ModelType: LayerType
-
-
-@dataclass
-class ComponentDict:
-    component_type: ComponentType
-    depth: int
-    depth_downsample: list[int]
-    layer_list: list[Any]
-    input_dim: int
-    output_dim: int
-
-    def __post_init__(self):
-        assert self.depth == len(self.depth_downsample)
